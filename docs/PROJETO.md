@@ -8,7 +8,8 @@
 | **Versão** | 0.3.1 |
 | **Repositório** | [github.com/Alflor2022/alflor-studio](https://github.com/Alflor2022/alflor-studio) (público, MIT) |
 | **Pasta local** | `E:\Projetos\alflor-studio` |
-| **Instalador** | `AlflorStudio-0.3.1-win64.zip` (244,8 MB · instalado 610 MB) |
+| **Instalador** | `AlflorStudio-0.3.1-Setup.exe` (244,8 MB · instalado 610 MB) · alternativa `…-win64.zip` |
+| **Tutorial** | Vídeo de 12 capítulos (narração pt-PT) + [`TUTORIAL.md`](TUTORIAL.md) · [`CHANGELOG.md`](../CHANGELOG.md) |
 | **Tecnologia** | Python 3.13 · PySide6 (Qt) · OpenCV 4.14 contrib · MediaPipe 1.2.3 · FFmpeg · C# (DirectShow) · PyInstaller |
 | **Câmara de referência** | PTZ USB UVC (VID 27C2 / PID 052F), 1080p30, pan ±2000 · tilt ±900 · zoom 0–99 |
 
@@ -174,7 +175,11 @@ câmara ──► CaptureThread (capture.py) ──► Pipeline (pipeline.py):
 
 ## 7. Instalação e distribuição
 
-- **Noutro PC**: extrair `AlflorStudio-0.3.1-win64.zip` → `Instalar.cmd` (sem administrador; atalhos no Ambiente de Trabalho e
+- **Noutro PC (recomendado)**: `AlflorStudio-0.3.1-Setup.exe` → Instalar (assistente WinForms em C#, compilado com o
+  `csc.exe` do Windows, com o zip anexado; por utilizador, sem administrador; `/S` para instalação silenciosa).
+  Testado: instala 1 339 ficheiros idênticos em 11 s, regista em «Aplicações instaladas», e a desinstalação remove
+  pasta, registo e atalhos, mantendo as definições.
+- **Alternativa**: extrair `AlflorStudio-0.3.1-win64.zip` → `Instalar.cmd` (sem administrador; atalhos no Ambiente de Trabalho e
   Menu Iniciar; desinstala-se nas Definições do Windows; definições e gravações mantidas). Inclui FFmpeg, modelos de IA e ponte PTZ.
 - **A partir do código**: `git clone` → `Alflor Studio.bat` (cria o `.venv` e instala as dependências).
 - **Gerar o instalador**: `powershell -ExecutionPolicy Bypass -File packaging\build.ps1` → `dist\`.

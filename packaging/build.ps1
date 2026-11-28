@@ -40,3 +40,4 @@ if (Test-Path $zip) { Remove-Item $zip -Force }
 $size = [math]::Round((Get-Item $zip).Length / 1MB, 1)
 $appSize = [math]::Round((Get-ChildItem $app -Recurse -File | Measure-Object Length -Sum).Sum / 1MB, 1)
 Write-Host "== pronto: $zip ($size MB; aplicação instalada ocupa $appSize MB)"
+& (Join-Path $PSScriptRoot 'build_setup.ps1') -Zip $zip -Version $version

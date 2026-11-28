@@ -43,11 +43,24 @@ Premiere/CapCut, Stream Deck e câmara virtual (Zoom, Teams, Meet…).
 
 ## Instalação
 
-### Noutro PC (recomendado)
+### Noutro PC (recomendado): Setup.exe
 
-Descarregue `AlflorStudio-<versão>-win64.zip` em [Releases](https://github.com/Alflor2022/alflor-studio/releases),
-extraia e faça duplo clique em **`Instalar.cmd`** (sem administrador; cria atalhos). Inclui FFmpeg, modelos de IA e a
-ponte PTZ — não é preciso Python. As atualizações seguintes instalam-se sozinhas a partir da app.
+Descarregue **`AlflorStudio-<versão>-Setup.exe`** em [Releases](https://github.com/Alflor2022/alflor-studio/releases)
+e faça duplo clique → **Instalar**. Instala só para o seu utilizador, **sem administrador**; pode escolher a pasta e o
+atalho no Ambiente de Trabalho. Inclui FFmpeg, modelos de IA e a ponte PTZ — não é preciso Python. Desinstala-se em
+*Definições › Aplicações*; as definições e as gravações ficam guardadas. As atualizações seguintes instalam-se sozinhas
+a partir da app.
+
+> O instalador não tem assinatura digital paga: se o Windows mostrar «O Windows protegeu o computador», escolha
+> **Mais informações › Executar mesmo assim**.
+
+Instalação silenciosa (vários PCs): `AlflorStudio-<versão>-Setup.exe /S [/D=pasta] [/NOSHORTCUTS] [/NORUN]`.
+Alternativa sem instalador: o `AlflorStudio-<versão>-win64.zip` → extrair → `Instalar.cmd` (ou abrir o `.exe` diretamente).
+
+### Tutorial
+
+📺 **Vídeo tutorial passo a passo** (12 capítulos, narração em português) e o mesmo guia por escrito em
+[`docs/TUTORIAL.md`](docs/TUTORIAL.md). Histórico de versões: [`CHANGELOG.md`](CHANGELOG.md).
 
 ### A partir do código
 
@@ -63,7 +76,8 @@ Na primeira execução o `.bat` cria o ambiente `.venv` e instala as dependênci
 DirectShow (`ptzbridge.cs`) é compilada automaticamente com o compilador C# que já vem com o Windows.
 Os modelos de IA descarregam-se no separador Tracking («Descarregar modelos de IA em falta»).
 
-Gerar o executável e o zip: `powershell -ExecutionPolicy Bypass -File packaging\build.ps1` → `dist\`.
+Gerar o executável, o zip e o `Setup.exe`: `powershell -ExecutionPolicy Bypass -File packaging\build.ps1` → `dist\`
+(o instalador é compilado com o `csc.exe` do Windows a partir de `packaging\setup\AlflorSetup.cs`).
 
 ## Atalhos
 
@@ -159,7 +173,8 @@ ptz_studio/
   remote.py, web/       servidor Wi-Fi: página do telemóvel, MJPEG, API
   integrations.py       OBS WebSocket, comando XInput, atualização automática
   app.py, widgets.py    interface PySide6
-packaging/              PyInstaller (.exe), instalador e build.ps1
+packaging/              PyInstaller (.exe), Setup.exe (setup/AlflorSetup.cs), zip e build.ps1
+tools/tutorial/         vídeo tutorial automático: roteiro, voz (tts.ps1), realizar.py, montar.py
 tests/                  unitários, chroma, ao vivo, hardware, gravador, câmara virtual
 ```
 

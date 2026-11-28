@@ -1,6 +1,11 @@
 ﻿# Desinstala o Alflor Studio deste utilizador. As definições (%APPDATA%\AlflorStudio) e as
 # fotos/vídeos gravados NÃO são apagados.
-$dst = Join-Path $env:LOCALAPPDATA 'Programs\Alflor Studio'
+# a pasta onde este script está (o instalador gráfico permite escolher outra pasta)
+$dst = $PSScriptRoot
+if (-not (Test-Path (Join-Path $dst 'Alflor Studio.exe'))) {
+    Write-Host 'Este script tem de estar na pasta do Alflor Studio instalado.' -ForegroundColor Red
+    exit 1
+}
 Get-Process -Name 'Alflor Studio' -ErrorAction SilentlyContinue | ForEach-Object { $_.CloseMainWindow() | Out-Null }
 Start-Sleep 2
 foreach ($lnk in @((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Alflor Studio.lnk'),

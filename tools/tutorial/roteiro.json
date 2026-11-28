@@ -1,0 +1,76 @@
+{
+  "titulo": "Alflor Studio · Tutorial passo a passo",
+  "cenas": [
+    {
+      "id": "00_intro",
+      "capitulo": "",
+      "texto": "Bem-vindo ao Alflor Studio: o estúdio de vídeo e fotografia para câmaras PTZ, webcams e telemóveis. Neste tutorial vemos, passo a passo, todas as funções."
+    },
+    {
+      "id": "01_interface",
+      "capitulo": "1 · A interface",
+      "texto": "No topo escolhe a câmara. Ao lado ficam os botões principais: foto, gravar, seguir, gestos, chroma, início e a mesa de realização. À esquerda vê a imagem ao vivo; à direita, os separadores com todas as opções. O perfil mostra só o que cada trabalho precisa: fotógrafo, vídeo ou live."
+    },
+    {
+      "id": "02_ptz",
+      "capitulo": "2 · Controlo PTZ",
+      "texto": "No separador PTZ comanda a câmara com o joystick, o teclado, o rato ou um comando de jogos. Um clique na imagem centra a câmara nesse ponto, e a roda do rato faz zoom. Guarde até nove presets com miniatura e passe de um para outro com um movimento suave, como num travelling de cinema."
+    },
+    {
+      "id": "03_imagem",
+      "capitulo": "3 · Imagem e looks",
+      "texto": "No separador Imagem ajusta o processamento em tempo real: redução de ruído, nitidez e looks de cor, como Vivo, Cinema ou Preto e branco. O ajuste inteligente corrige sozinho a exposição e o balanço de brancos, ou iguala a cor a uma foto de referência, como no Lightroom."
+    },
+    {
+      "id": "04_monitor",
+      "capitulo": "4 · Monitorização",
+      "texto": "Os elementos de monitorização escolhem-se à parte para o ecrã, a gravação e a foto: grelha, histograma de cores com aviso de zonas queimadas, zebras, focus peaking, timecode, claquete ou o seu logótipo."
+    },
+    {
+      "id": "05_chroma",
+      "capitulo": "5 · Chroma key",
+      "texto": "Com o ecrã verde, ligue o chroma. A calibração automática mede a cor do fundo, e o conta-gotas afina-a com Alt e clique. Troque o fundo por uma cor, uma imagem ou um vídeo, ou deixe-o transparente para o OBS. Sem ecrã verde, o recorte por inteligência artificial também funciona."
+    },
+    {
+      "id": "06_tracking",
+      "capitulo": "6 · Tracking e gestos",
+      "texto": "Para seguir um objeto, carregue em Control e clique nele: a câmara acompanha-o com os motores. O botão Seguir acompanha rostos e pessoas com inteligência artificial. E os gestos dão ordens à distância: um OK começa a seguir quem o fez, a mão aberta para, e o V tira uma foto."
+    },
+    {
+      "id": "07_foto",
+      "capitulo": "7 · Fotografia",
+      "texto": "No separador Captura organiza o projeto, a cena e o take, com pastas por data. Tire a foto já ou com temporizador. O burst escolhe a mais nítida, e o modo noite junta várias para reduzir o ruído. Os formatos vão do JPEG ao DNG RAW de dezasseis bits, sempre com perfil de cor e metadados de autor, direitos e estrelas."
+    },
+    {
+      "id": "08_guias",
+      "capitulo": "8 · Guias e fantasma",
+      "texto": "As guias de corte mostram o enquadramento final: quatro por cinco para o Instagram, nove por dezasseis para Reels, ou foto tipo passe. O fantasma sobrepõe a última foto, para alinhar a seguinte."
+    },
+    {
+      "id": "09_revisao",
+      "capitulo": "9 · Revisão de fotos",
+      "texto": "A revisão de fotos mostra as fotos do dia. Dê estrelas, escolha ou rejeite, compare lado a lado e copie as escolhidas para o cliente. O Lightroom lê as estrelas e as palavras-chave."
+    },
+    {
+      "id": "10_video",
+      "capitulo": "10 · Gravação de vídeo",
+      "texto": "Para vídeo, grave já ou com temporizador e paragem automática. Escolha H.264, H.265, ou ProRes com transparência. Para color grading, ative a gravação em Log, a dez bits, e exporte a LUT para o DaVinci ou o Premiere.",
+      "fala": "Para vídeo, grave já ou com temporizador e paragem automática. Escolha agá dois seis quatro, agá dois seis cinco, ou ProRes com transparência. Para color grading, ative a gravação em Log, a dez bits, e exporte a LUT para o DaVinci ou o Premiere."
+    },
+    {
+      "id": "11_mesa",
+      "capitulo": "11 · Mesa de realização",
+      "texto": "A mesa de realização junta até oito entradas: câmaras, telemóvel, imagens e vídeos. Escolha a próxima em preview, corte com CUT ou faça uma transição com AUTO. Junte imagem dentro da imagem, cenário virtual e um oráculo com o nome."
+    },
+    {
+      "id": "12_ligacoes",
+      "capitulo": "12 · Ligações",
+      "texto": "No separador Ligações liga ao OBS, ativa a câmara virtual para o Zoom ou o Teams, e comanda tudo pelo telemóvel, lendo o código QR."
+    },
+    {
+      "id": "13_fim",
+      "capitulo": "",
+      "texto": "Para instalar noutro computador, basta o ficheiro Setup e um duplo clique, sem administrador. Alflor Studio: o seu estúdio, comandado por si."
+    }
+  ]
+}
