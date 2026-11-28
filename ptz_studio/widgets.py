@@ -322,10 +322,13 @@ class JoystickWidget(QWidget):
 
     moved = Signal(float, float)
     released = Signal()
+    doubled = Signal()      # duplo-clique: ir já para o ponto inicial (home)
+    marked = Signal()       # botão direito: marcar a posição actual como novo ponto inicial
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.setFixedSize(170, 170)
+        self.setToolTip("Arrastar = mover · duplo-clique = ir ao início · botão direito = definir início aqui")
         self._pos = QPointF(0, 0)
         self._active = False
 
@@ -356,6 +359,9 @@ class JoystickWidget(QWidget):
         self.update()
 
     def mousePressEvent(self, ev) -> None:
+        if ev.button() == Qt.MouseButton.RightButton:
+            self.marked.emit()
+            return
         self._active = True
         self._update(ev.position())
 
@@ -368,3 +374,9 @@ class JoystickWidget(QWidget):
         self._pos = QPointF(0, 0)
         self.released.emit()
         self.update()
+
+    def mouseDoubleClickEvent(self, _ev) -> None:
+        self._active = False
+        self._pos = QPointF(0, 0)
+        self.update()
+        self.doubled.emit()

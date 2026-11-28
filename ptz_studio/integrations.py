@@ -81,6 +81,7 @@ class OBSLink:
             self.error = ("Servidor WebSocket do OBS desligado. No OBS: Ferramentas › Definições do servidor "
                           "WebSocket › «Ativar servidor WebSocket». A password é lida automaticamente.")
             return False
+        self._close_client()   # religar não pode deixar a ligação anterior aberta no OBS
         try:
             import obsws_python as obs
             self.client = obs.ReqClient(host="localhost", port=cfg["port"], password=cfg["password"], timeout=3)
@@ -92,8 +93,7 @@ class OBSLink:
             self.error = f"OBS indisponível: {exc}"
             return False
 
-    def disconnect(self) -> None:
-        self.stop_events()
+    def _close_client(self) -> None:
         try:
             if self.client:
                 self.client.disconnect()
@@ -101,13 +101,17 @@ class OBSLink:
             pass
         self.client = None
 
+    def disconnect(self) -> None:
+        self.stop_events()
+        self._close_client()
+
     def _call(self, name: str, *args):
         if not self.client:
             raise RuntimeError("OBS não ligado")
         try:
             return getattr(self.client, name)(*args)
         except Exception:
-            self.client = None
+            self._close_client()
             raise
 
     def scenes(self) -> tuple[list[str], str]:

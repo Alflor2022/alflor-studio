@@ -151,7 +151,7 @@ class CameraSource(Source):
     """Outra câmara (USB, telemóvel, captura HDMI) com captura própria e PTZ se tiver motores."""
     kind = "camera"
 
-    def __init__(self, name: str, index: int, settings: dict) -> None:
+    def __init__(self, name: str, index: int, settings: dict, home: dict | None = None) -> None:
         super().__init__(name)
         from .capture import CaptureThread
         from .pipeline import Pipeline
@@ -170,7 +170,9 @@ class CameraSource(Source):
             if motors:
                 self.bridge = b
                 self.ptz = PTZController(settings)
-                self.ptz.attach(PhysicalBackend(b, motors), motors)
+                # «home» (ponto inicial do operador) vem das definições reais partilhadas, não
+                # desta cópia local de definições (usada só para a pipeline desta entrada).
+                self.ptz.attach(PhysicalBackend(b, motors), motors, home=home)
             else:
                 b.shutdown()
         except Exception:

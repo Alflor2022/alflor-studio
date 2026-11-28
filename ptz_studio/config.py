@@ -21,6 +21,9 @@ DEFAULTS: dict = {
     "resolution": "max",            # "max" | "3840x2160" | "1920x1080" | "1280x720"
     "fps": 30,
     "output_dir": str(Path.home() / "Videos" / "Alflor Studio"),
+    "photo_dir": "",                # pasta própria para fotos ("" = pasta geral/<data>/Fotos)
+    "video_dir": "",                # pasta própria para vídeos ("" = pasta geral/<data>/Videos)
+    "date_folders": True,           # criar subpastas por data (AAAA-MM-DD)
     "project": "Projeto",
     "scene": "Cena1",
     "take": 1,
@@ -62,6 +65,7 @@ DEFAULTS: dict = {
     "updates": {"check": True, "auto_apply": False, "last_check": 0},
     "presets": {},                  # por dispositivo: {"1": {"p":..,"t":..,"z":..,"name":..,"thumb":..}}
     "sequences": {},                # travellings guardados
+    "home": {},                     # por dispositivo: {"pan":..,"tilt":..,"zoom":..} (ponto inicial ajustável)
 }
 
 
@@ -145,3 +149,7 @@ class Settings(dict):
 
     def device_presets(self, device: str) -> dict:
         return self["presets"].setdefault(device, {})
+
+    def device_home(self, device: str) -> dict:
+        """Ponto inicial (home) ajustável e persistente deste dispositivo: {"pan","tilt","zoom"}."""
+        return self["home"].setdefault(device, {})

@@ -97,7 +97,8 @@ class SwitcherWindow(QMainWindow):
                 raise ValueError("essa câmara já é a principal")
             s = copy.deepcopy(DEFAULTS)
             s["resolution"] = "1920x1080"
-            return CameraSource(d["device"], devices.index(d["device"]), s)
+            home = self.settings.device_home(d["device"])
+            return CameraSource(d["device"], devices.index(d["device"]), s, home=home)
         if kind == "image":
             return ImageSource(d.get("name") or Path(d["path"]).stem, d["path"])
         if kind == "video":
@@ -288,17 +289,20 @@ class SwitcherWindow(QMainWindow):
         joy.setFixedSize(130, 130)
         joy.moved.connect(lambda x, y: self._cam_ptz() and self._cam_ptz().set_velocity(pan=x, tilt=y))
         joy.released.connect(lambda: self._cam_ptz() and self._cam_ptz().set_velocity(pan=0, tilt=0))
+        joy.doubled.connect(lambda: self._cam_ptz() and self._cam_ptz().home())
+        joy.marked.connect(self._mark_cam_home_here)
         gc.addWidget(joy, 1, 0, 3, 1)
         for r, (txt, z) in enumerate((("Zoom ＋", 0.6), ("Zoom －", -0.6))):
             b = QPushButton(txt)
             b.pressed.connect(lambda z=z: self._cam_ptz() and self._cam_ptz().set_velocity(zoom=z))
             b.released.connect(lambda: self._cam_ptz() and self._cam_ptz().set_velocity(zoom=0))
             gc.addWidget(b, 1 + r, 1, 1, 2)
-        home = QPushButton("⌂ Início")
-        home.clicked.connect(lambda: self._cam_ptz() and self._cam_ptz().home())
+        home = QPushButton("⌂ Início", toolTip="Ir para o início · Shift+clique = definir aqui o novo início")
+        home.clicked.connect(self._home_clicked)
         gc.addWidget(home, 3, 1, 1, 2)
+        self._last_preset_click: dict[tuple, float] = {}
         for n in range(1, 7):
-            b = QPushButton(str(n), toolTip="Clique = ir · Ctrl+clique = guardar")
+            b = QPushButton(str(n), toolTip="Clique = ir · 2 cliques = definir como início · Ctrl+clique = guardar")
             b.clicked.connect(lambda _=False, n=n: self._cam_preset(n))
             gc.addWidget(b, 4 + (n - 1) // 3, (n - 1) % 3)
         surface.addWidget(g_cam, 2)
@@ -398,14 +402,38 @@ class SwitcherWindow(QMainWindow):
         src = self._cam_source()
         return getattr(src, "ptz", None) if src else None
 
+    def _home_clicked(self) -> None:
+        """Botão «⌂ Início» da Mesa: clique normal = ir ao início · Shift+clique = definir aqui."""
+        from PySide6.QtWidgets import QApplication
+        if not self._cam_ptz():
+            return
+        if QApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier:
+            self._mark_cam_home_here()
+        else:
+            self._cam_ptz().home()
+
+    def _mark_cam_home_here(self) -> None:
+        """Marca a posição actual da câmara em PREVIEW como o seu novo ponto inicial."""
+        src = self._cam_source()
+        ptz = self._cam_ptz()
+        if not src or not ptz or not ptz.axes:
+            return
+        if src.kind == "main":  # a câmara principal usa a lógica (e persistência) da janela principal
+            self.main._mark_home_here()
+            return
+        ptz.set_home()
+        self.settings.device_home(src.device).update(ptz.home_state())
+        self.settings.save()
+        self.statusBar().showMessage(f"{src.name}: início definido aqui", 3000)
+
     def _cam_preset(self, n: int) -> None:
         src = self._cam_source()
         if src is None:
             return
         from PySide6.QtWidgets import QApplication
         save = bool(QApplication.keyboardModifiers() & Qt.KeyboardModifier.ControlModifier)
-        if src.kind == "main":  # a câmara principal usa os presets da janela principal
-            self.main.save_preset(n) if save else self.main.recall_preset(n)
+        if src.kind == "main":  # a câmara principal usa os presets (e o clique duplo) da janela principal
+            self.main.save_preset(n) if save else self.main._preset_clicked(n)
             return
         ptz = getattr(src, "ptz", None)
         if ptz is None:
@@ -417,7 +445,22 @@ class SwitcherWindow(QMainWindow):
             presets[str(n)] = {"p": st.get("pan", 0), "t": st.get("tilt", 0), "z": st.get("zoom", 0), "name": f"Preset {n}"}
             self.settings.save()
             self.statusBar().showMessage(f"{src.name}: preset {n} guardado", 3000)
-        elif str(n) in presets:
+            return
+        key = (src.device, n)
+        now = time.monotonic()
+        if now - self._last_preset_click.get(key, 0.0) < 0.4:
+            self._last_preset_click[key] = 0.0
+            p = presets.get(str(n))
+            if not p:
+                self.statusBar().showMessage(f"Preset {n} vazio — nada para definir como início", 3000)
+                return
+            ptz.set_home(p.get("p"), p.get("t"), p.get("z"))
+            self.settings.device_home(src.device).update(ptz.home_state())
+            self.settings.save()
+            self.statusBar().showMessage(f"{src.name}: preset {n} definido como início", 3000)
+            return
+        self._last_preset_click[key] = now
+        if str(n) in presets:
             p = presets[str(n)]
             ptz.move_to(p["p"], p["t"], p["z"], duration=2.0)
 

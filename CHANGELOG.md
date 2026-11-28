@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 0.3.2 — 2026-11-28
+- **Início ajustável** por câmara: Shift+clique em «Início», duplo clique no joystick para ir ao início e clique direito
+  para o definir, duplo clique num preset para o tornar o início; também na Mesa. Testado na câmara real (desvio 0,1 px).
+- **Pastas escolhidas pelo operador** para fotos e vídeos («Pasta das fotos/dos vídeos», com ou sem subpastas por data);
+  usadas pela gravação, pela Revisão e pelos botões «Abrir».
+- **OBS**: religar já não deixa ligações WebSocket abertas no OBS (cada religação acumulava uma; agora ficam sempre 2).
 ## 0.3.1 — 2026-11-28
 **Instalador e tutorial**
 - **`AlflorStudio-0.3.1-Setup.exe`**: instalador gráfico (escolher pasta, atalhos, abrir no fim), por utilizador, sem

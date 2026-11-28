@@ -5,7 +5,7 @@
 
 | | |
 |---|---|
-| **Versão** | 0.3.1 |
+| **Versão** | 0.3.2 |
 | **Repositório** | [github.com/Alflor2022/alflor-studio](https://github.com/Alflor2022/alflor-studio) (público, MIT) |
 | **Pasta local** | `E:\Projetos\alflor-studio` |
 | **Instalador** | `AlflorStudio-0.3.1-Setup.exe` (244,8 MB · instalado 610 MB) · alternativa `…-win64.zip` |
@@ -32,6 +32,7 @@ câmaras, tudo num único programa instalável noutro PC sem conhecimentos técn
 | 0.2.0 | IA MediaPipe e gestos, recuperação do alvo, chroma key (GPU), mesa de realização multi-câmara, painel e gatilhos do OBS, temporizadores de foto e vídeo, ajuste inteligente (auto e referência), elementos ecrã/gravação/foto, executável e instalador |
 | **0.3.0** | Gravação **Log** (S-Log3, ProRes 422 HQ 10 bits) e LUT Log→Rec709; foto **RAW DNG** (16 bits lineares empilhados) e DNG+JPEG; perfil sRGB + EXIF + XMP em todas as fotos; revisão de fotos com estrelas; Lightroom (pasta de importação automática); máscara e original do chroma; exportar o look em .cube; histograma RGB com aviso de corte; guias de corte e fantasma; perfis da interface; **gravação sem perder frames** (25/25 fps) |
 | **0.3.1** | Correções do teste completo: crash no chroma Híbrido/IA (máscara da IA lida depois de libertada), crash ao trocar de resolução depressa (duas aberturas DirectShow em paralelo), balanço de brancos que ia a 15 000 K ao desligar o «Auto», botão ↺ que tirava a câmara do automático sem o mostrar, botão **Repor câmara**, testes que escreviam na configuração |
+| **0.3.2** | Início ajustável por câmara (Shift+clique, joystick, presets, Mesa); pastas de fotos e vídeos escolhidas pelo operador; OBS sem ligações WebSocket acumuladas ao religar |
 
 ## 3. Funções
 

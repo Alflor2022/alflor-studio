@@ -34,7 +34,7 @@ from .gestures import GESTURES
 from . import hud as hudmod
 from .hud import HudBurner
 from .integrations import Gamepad, OBSLink, apply_update, check_update, restart_app, scene_commands
-from .media import CODECS, Recorder, VirtualCam, best_sharpness, find_ffmpeg, output_path, save_image, stack_frames
+from .media import CODECS, Recorder, VirtualCam, best_sharpness, find_ffmpeg, output_folder, output_path, save_image, stack_frames
 from . import photo_formats as pf
 from .pipeline import LOOKS, Pipeline
 from .ptz import EASINGS, DigitalBackend, Keyframe, PhysicalBackend, PTZController
@@ -204,8 +204,9 @@ class MainWindow(QMainWindow):
         self._auto_stop = QTimer(self, singleShot=True, timeout=lambda: self.toggle_record(False))
         self.btn_track = QPushButton("◎  Seguir", objectName="big", checkable=True, toolTip="T")
         self.btn_track.toggled.connect(self.set_tracking)
-        btn_home = QPushButton("⌂  Início", objectName="big", toolTip="Home")
-        btn_home.clicked.connect(lambda: self.ptz.home())
+        btn_home = QPushButton("⌂  Início", objectName="big",
+                               toolTip="Ir para o início (Home) · Shift+clique = definir aqui o novo início")
+        btn_home.clicked.connect(self._home_clicked)
         self.btn_gest = QPushButton("👌  Gestos", objectName="big", checkable=True,
                                     toolTip="Comandar com gestos: 👌 OK = seguir quem fez o gesto · ✋ palma = parar")
         self.btn_gest.setChecked(bool(self.settings["tracking"].get("gestures")))
@@ -283,11 +284,13 @@ class MainWindow(QMainWindow):
     def _tab_ptz(self) -> QWidget:
         w = QWidget()
         lay = QVBoxLayout(w)
-        g = QGroupBox("Movimento")
+        g = QGroupBox("Movimento  (duplo-clique = ir ao início · botão direito = definir início aqui)")
         gl = QHBoxLayout(g)
         self.joy = JoystickWidget()
         self.joy.moved.connect(lambda x, y: self.ptz.set_velocity(pan=x, tilt=y))
         self.joy.released.connect(lambda: self.ptz.set_velocity(pan=0, tilt=0))
+        self.joy.doubled.connect(lambda: self.ptz.home())
+        self.joy.marked.connect(self._mark_home_here)
         gl.addWidget(self.joy)
         zl = QVBoxLayout()
         zin = QPushButton("Zoom ＋", autoRepeat=False)
@@ -319,30 +322,32 @@ class MainWindow(QMainWindow):
         f.addRow("Curva", self.cmb_easing)
         lay.addWidget(g2)
 
-        g3 = QGroupBox("Presets  (clique = ir · botão direito = guardar/renomear)")
+        g3 = QGroupBox("Presets  (clique = ir · 2 cliques = definir como início · botão direito = guardar/renomear)")
         grid = QGridLayout(g3)
         self.preset_buttons: dict[int, QToolButton] = {}
+        self._last_preset_click: dict[int, float] = {}
         for n in range(1, 10):
             b = QToolButton(text=str(n))
             b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
             b.setIconSize(QSize(112, 63))
             b.setMinimumSize(124, 92)
-            b.clicked.connect(lambda _=False, n=n: self.recall_preset(n))
+            b.clicked.connect(lambda _=False, n=n: self._preset_clicked(n))
             b.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             b.customContextMenuRequested.connect(lambda _p, n=n: self._preset_menu(n))
             grid.addWidget(b, (n - 1) // 3, (n - 1) % 3)
             self.preset_buttons[n] = b
         lay.addWidget(g3)
 
-        g4 = QGroupBox("Movimentos de realizador")
+        g4 = QGroupBox("Movimentos de realizador  (2 cliques seguidos = voltar ao início)")
         mg = QGridLayout(g4)
         self.spn_motion = QDoubleSpinBox(minimum=0.5, maximum=60, value=5.0, suffix=" s")
+        self._last_motion_click: dict[str, float] = {}
         motions = [("Push-in", "push_in"), ("Pull-out", "pull_out"), ("Panorâmica", "pan_sweep"),
                    ("Revelar (tilt)", "tilt_reveal"), ("Arco", "orbit_feel"), ("Chicote", "whip_pan"),
                    ("Crash zoom", "crash_zoom")]
         for i, (label, kind) in enumerate(motions):
             b = QPushButton(label)
-            b.clicked.connect(lambda _=False, k=kind: self.ptz.motion(k, self.spn_motion.value()))
+            b.clicked.connect(lambda _=False, k=kind: self._trigger_motion(k))
             mg.addWidget(b, i // 3, i % 3)
         stop = QPushButton("■ Parar")
         stop.clicked.connect(self.stop_all)
@@ -1011,7 +1016,28 @@ class MainWindow(QMainWindow):
         out_row.addWidget(self.lbl_out, 1)
         out_row.addWidget(b_choose)
         out_row.addWidget(b_open)
-        f.addRow("Pasta", out_row)
+        f.addRow("Pasta geral", out_row)
+        # pastas próprias para fotos e para vídeos (vazio = pasta geral/<data>/Fotos|Videos)
+        self.kind_dir_edits: dict[str, QLineEdit] = {}
+        for kind, label in (("photo", "Pasta das fotos"), ("video", "Pasta dos vídeos")):
+            row = QHBoxLayout()
+            ed = QLineEdit(s.get(f"{kind}_dir", ""), readOnly=True,
+                           placeholderText="(igual à pasta geral → …/Fotos)" if kind == "photo"
+                           else "(igual à pasta geral → …/Videos)")
+            bc = QToolButton(text="…", toolTip="Escolher a pasta")
+            bc.clicked.connect(lambda _=False, k=kind: self.choose_kind_dir(k))
+            bx = QToolButton(text="✕", toolTip="Voltar a usar a pasta geral")
+            bx.clicked.connect(lambda _=False, k=kind: self._set_kind_dir(k, ""))
+            bo = QToolButton(text="Abrir")
+            bo.clicked.connect(lambda _=False, k=kind: self._open_kind_dir(k))
+            row.addWidget(ed, 1)
+            for b in (bc, bx, bo):
+                row.addWidget(b)
+            f.addRow(label, row)
+            self.kind_dir_edits[kind] = ed
+        chk_dates = QCheckBox("Criar subpastas por data (AAAA-MM-DD)", checked=bool(s.get("date_folders", True)))
+        chk_dates.toggled.connect(lambda v: (s.__setitem__("date_folders", v), s.save()))
+        f.addRow(chk_dates)
         onedrive = os.environ.get("OneDrive")
         if onedrive:
             b_cloud = QPushButton("Guardar no OneDrive (sincroniza na cloud)")
@@ -1371,11 +1397,12 @@ class MainWindow(QMainWindow):
         self.cam_ranges = info.get("cam", {})
         motors = {k: v for k, v in self.cam_ranges.items() if k in ("pan", "tilt", "zoom")}
         self.pipeline.set_eptz(0.5, 0.5, 1.0)
+        home = self.settings.device_home(name)
         if motors and self.settings["ptz"]["mode"] != "digital":
-            self.ptz.attach(PhysicalBackend(self.bridge, motors), motors)
+            self.ptz.attach(PhysicalBackend(self.bridge, motors), motors, home=home)
             self.lbl_mode.setText("PTZ com motores")
         else:
-            self.ptz.attach(DigitalBackend(self.pipeline), {k: v for k, v in DigitalBackend.RANGES.items()})
+            self.ptz.attach(DigitalBackend(self.pipeline), {k: v for k, v in DigitalBackend.RANGES.items()}, home=home)
             self.lbl_mode.setText("PTZ digital (recorte)")
         self.framer.calibration = self.settings.device_calibration(name)
         self._show_calibration()
@@ -1524,6 +1551,33 @@ class MainWindow(QMainWindow):
         self.ptz.stop()
         self._held_keys.clear()
 
+    # ================================================================== início (home) ajustável
+    def _home_clicked(self) -> None:
+        """Botão «⌂ Início»: clique normal = ir ao início · Shift+clique = definir aqui o novo início."""
+        if QApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier:
+            self._mark_home_here()
+        else:
+            self.ptz.home()
+
+    def _mark_home_here(self) -> None:
+        """Marca a posição actual da câmara como o novo ponto inicial, de forma persistente."""
+        if not self.ptz.axes:
+            return
+        self.ptz.set_home()
+        self.settings.device_home(self.device).update(self.ptz.home_state())
+        self.settings.save()
+        self.statusBar().showMessage("Ponto inicial definido aqui", 3000)
+
+    def _trigger_motion(self, kind: str) -> None:
+        """Executa um movimento de realizador; 2 cliques seguidos no mesmo botão voltam ao início."""
+        now = time.monotonic()
+        if now - self._last_motion_click.get(kind, 0.0) < 0.4:
+            self._last_motion_click[kind] = 0.0
+            self.ptz.home()
+        else:
+            self._last_motion_click[kind] = now
+            self.ptz.motion(kind, self.spn_motion.value())
+
     # ================================================================== presets
     def _thumb_path(self, n: int) -> Path:
         safe = "".join(c if c.isalnum() else "_" for c in self.device)
@@ -1552,6 +1606,26 @@ class MainWindow(QMainWindow):
             return
         self.ptz.move_to(p["p"], p["t"], p["z"], duration=self.spn_transition.value(), easing=self.cmb_easing.currentText())
         self.statusBar().showMessage(f"→ {p.get('name', n)}", 2000)
+
+    def _preset_clicked(self, n: int) -> None:
+        """Clique único = ir ao preset · 2 cliques seguidos = definir este preset como ponto inicial."""
+        now = time.monotonic()
+        if now - self._last_preset_click.get(n, 0.0) < 0.4:
+            self._last_preset_click[n] = 0.0
+            self._mark_preset_as_home(n)
+        else:
+            self._last_preset_click[n] = now
+            self.recall_preset(n)
+
+    def _mark_preset_as_home(self, n: int) -> None:
+        p = self.settings.device_presets(self.device).get(str(n))
+        if not p:
+            self.statusBar().showMessage(f"Preset {n} vazio — nada para definir como início", 3000)
+            return
+        self.ptz.set_home(p.get("p"), p.get("t"), p.get("z"))
+        self.settings.device_home(self.device).update(self.ptz.home_state())
+        self.settings.save()
+        self.statusBar().showMessage(f"Preset {n} definido como ponto inicial", 3000)
 
     def _preset_menu(self, n: int) -> None:
         menu = QMenu(self)
@@ -1839,6 +1913,27 @@ class MainWindow(QMainWindow):
         if d:
             self._set_output(d)
 
+    def choose_kind_dir(self, kind: str) -> None:
+        """Escolhe a pasta própria para fotos («photo») ou vídeos («video»)."""
+        title = "Pasta onde gravar as fotos" if kind == "photo" else "Pasta onde gravar os vídeos"
+        start = self.settings.get(f"{kind}_dir") or self.settings["output_dir"]
+        d = QFileDialog.getExistingDirectory(self, title, start)
+        if d:
+            self._set_kind_dir(kind, d)
+
+    def _set_kind_dir(self, kind: str, d: str) -> None:
+        self.settings[f"{kind}_dir"] = d
+        self.kind_dir_edits[kind].setText(d)
+        self.settings.save()
+        what = "fotos" if kind == "photo" else "vídeos"
+        self.statusBar().showMessage(f"Os {what} vão para: {d}" if d else f"Os {what} voltam à pasta geral", 4000)
+
+    def _open_kind_dir(self, kind: str) -> None:
+        folder = output_folder(self.settings, kind)
+        while not folder.exists() and folder.parent != folder:   # hoje ainda sem ficheiros → pasta-mãe
+            folder = folder.parent
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
+
     def _set_output(self, d: str) -> None:
         self.settings["output_dir"] = d
         self.lbl_out.setText(d)
@@ -1932,7 +2027,8 @@ class MainWindow(QMainWindow):
         processed = ph["apply_look"]
         cap = self.capture
         fmt = ph["format"]
-        snapshot = {k: self.settings[k] for k in ("output_dir", "project", "scene", "take")}
+        snapshot = {k: self.settings.get(k) for k in ("output_dir", "photo_dir", "video_dir", "date_folders",
+                                                      "project", "scene", "take")}
         meta = self._photo_meta()
         lr_dir = ph.get("lightroom_dir", "")
         pl = self.settings["pipeline"]
@@ -2029,9 +2125,9 @@ class MainWindow(QMainWindow):
     def open_review(self) -> None:
         from .review import ReviewWindow
         import datetime as _dt
-        folder = Path(self.settings["output_dir"]) / _dt.date.today().strftime("%Y-%m-%d") / "Fotos"
+        folder = output_folder(self.settings, "photo", _dt.date.today())
         if not folder.exists():
-            folder = Path(self.settings["output_dir"])
+            folder = Path(self.settings.get("photo_dir") or self.settings["output_dir"])
         self._review_win = ReviewWindow(folder, self)
         self._review_win.show()
 
@@ -2231,7 +2327,7 @@ class MainWindow(QMainWindow):
                 pass
             triggers = ""
             if self.settings["obs"].get("scene_triggers", True) and self.obs.start_events(self._obs_scenes.put):
-                triggers = " · gatilhos de cena ativos ([seguir], [parar], [preset N]…)"
+                triggers = " · gatilhos de cena ativos ([seguir], [parar], [preset N], [início]…)"
             self.lbl_obs.setText("✓ ligado ao OBS" + triggers)
         else:
             self.lbl_obs.setText(self.obs.error)

@@ -35,13 +35,29 @@ def _safe(text: str) -> str:
     return re.sub(r"[^\w\-]+", "-", text.strip(), flags=re.UNICODE).strip("-") or "x"
 
 
+def output_folder(settings, kind: str, day: dt.date | None = None) -> Path:
+    """Pasta onde se grava um ficheiro do tipo «photo» ou «video».
+
+    - Pasta própria escolhida pelo operador (photo_dir / video_dir): <pasta>/<AAAA-MM-DD>/
+    - Sem pasta própria: <pasta geral>/<AAAA-MM-DD>/<Fotos|Videos>/
+    Com «date_folders» desligado, omite-se a subpasta da data.
+    """
+    own = (settings.get("photo_dir" if kind == "photo" else "video_dir") or "").strip()
+    folder = Path(own) if own else Path(settings["output_dir"])
+    if settings.get("date_folders", True):
+        folder = folder / (day or dt.date.today()).strftime("%Y-%m-%d")
+    if not own:
+        folder = folder / ("Fotos" if kind == "photo" else "Videos")
+    return folder
+
+
 def output_path(settings, kind: str, ext: str) -> Path:
-    """<pasta>/<AAAA-MM-DD>/<Fotos|Videos>/<projeto>_<cena>_T01_<hhmmss>.<ext>
+    """<pasta>/<AAAA-MM-DD>/<Fotos|Videos>/<projeto>_<cena>_T01_<hhmmss>.<ext>  (ver output_folder)
 
     Estrutura previsível para importar no Premiere, CapCut, DaVinci ou sincronizar na cloud.
     """
     now = dt.datetime.now()
-    folder = Path(settings["output_dir"]) / now.strftime("%Y-%m-%d") / ("Fotos" if kind == "photo" else "Videos")
+    folder = output_folder(settings, kind, now.date())
     folder.mkdir(parents=True, exist_ok=True)
     name = f"{_safe(settings['project'])}_{_safe(settings['scene'])}_T{int(settings['take']):02d}_{now.strftime('%H%M%S')}"
     path = folder / f"{name}.{ext}"

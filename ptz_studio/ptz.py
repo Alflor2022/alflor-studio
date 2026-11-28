@@ -125,16 +125,20 @@ class PTZController(QObject):
         self.timer.start(int(1000 / self.TICK_HZ))
 
     # --- configuração ----------------------------------------------------
-    def attach(self, backend, ranges: dict) -> None:
+    def attach(self, backend, ranges: dict, home: dict | None = None) -> None:
+        """«home» (opcional) é o ponto inicial ajustado e guardado pelo operador para este
+        dispositivo; quando ausente para um eixo, usa-se o valor por omissão da calibração."""
         self.backend = backend
         self.axes = {}
+        home = home or {}
         for axis in AXES:
             if axis in ranges:
                 r = ranges[axis]
                 lo, hi = (r["min"], r["max"]) if isinstance(r, dict) else r
-                home = r.get("def", 0) if isinstance(r, dict) else 0
-                home = max(lo, min(hi, home))
-                self.axes[axis] = Axis(lo, hi, home, home)
+                default_home = r.get("def", 0) if isinstance(r, dict) else 0
+                h = home.get(axis, default_home)
+                h = max(lo, min(hi, h))
+                self.axes[axis] = Axis(lo, hi, h, h)
         self._dirty = True
         self.changed.emit(self.state())
 
@@ -190,6 +194,17 @@ class PTZController(QObject):
 
     def home(self, duration: float = 1.5) -> None:
         self.move_to(*(self.axes[a].home if a in self.axes else None for a in AXES), duration=duration)
+
+    def set_home(self, pan: float | None = None, tilt: float | None = None, zoom: float | None = None) -> None:
+        """Define o novo ponto inicial (home); por omissão usa a posição actual de cada eixo
+        (ex.: operador posicionou a câmara e quer que «Início»/duplo-clique volte aqui)."""
+        for axis, v in (("pan", pan), ("tilt", tilt), ("zoom", zoom)):
+            if axis in self.axes:
+                self.axes[axis].home = self.axes[axis].clamp(v if v is not None else self.axes[axis].value)
+
+    def home_state(self) -> dict:
+        """Ponto inicial actual por eixo, pronto a persistir (ver Settings.device_home)."""
+        return {a: ax.home for a, ax in self.axes.items()}
 
     def play(self, frames: list[Keyframe], loop: bool = False) -> None:
         if not frames:
