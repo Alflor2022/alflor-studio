@@ -238,7 +238,9 @@ def run(cmd: list[str], label: str) -> None:
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
                        creationflags=0x00004000)   # prioridade abaixo do normal
     if r.returncode != 0:
-        print(r.stderr[-3000:])
+        errs = [ln for ln in r.stderr.splitlines()
+                if any(k in ln for k in ("rror", "nvalid", "failed", "annot", "No such", "Unable"))]
+        print("\n".join(errs[-40:]) or r.stderr[-3000:])
         raise SystemExit(f"falhou: {label}")
 
 
@@ -292,12 +294,17 @@ def main() -> None:
     picks = [("05_chroma", 15.5), ("11_mesa", 13.0), ("03_imagem", 7.8), ("08_guias", 7.5), ("06_tracking", 6.0), ("05_chroma", 11.0)]
     clips = [(starts[c] + o) for c, o in picks if c in starts]
     teaser = ""
+    cap_in = ["-i", str(cap)]
+    clip_in: list[str] = []
     if s1 > 4 and clips:
+        # cada plano é uma entrada própria com procura direta (-ss): um split+trim guardava em RAM
+        # todos os frames 1080p entre os cortes e esgotava a memória («Cannot allocate memory»)
         L = s1 / len(clips)
-        parts = "".join(f"[t{i}]" for i in range(len(clips)))
-        teaser = (f"[2:v]split={len(clips) + 1}" + parts + "[rest];" +
-                  "".join(f"[t{i}]trim=start={a:.3f}:duration={L:.3f},setpts=PTS-STARTPTS[c{i}];" for i, a in enumerate(clips)) +
-                  f"[rest]trim=start={s1:.3f},setpts=PTS-STARTPTS[r];" +
+        cap_in = ["-ss", f"{s1:.3f}", "-i", str(cap)]
+        for a in clips:
+            clip_in += ["-ss", f"{a:.3f}", "-t", f"{L:.3f}", "-i", str(cap)]
+        teaser = ("".join(f"[{5 + i}:v]setpts=PTS-STARTPTS[c{i}];" for i in range(len(clips))) +
+                  "[2:v]setpts=PTS-STARTPTS[r];" +
                   "".join(f"[c{i}]" for i in range(len(clips))) + f"[r]concat=n={len(clips) + 1}:v=1:a=0[capv];")
         print(f"gancho: {len(clips)} planos de {L:.1f}s no lugar de {s1:.1f}s parados", flush=True)
     src_app = "[capv]" if teaser else "[2:v]"
@@ -316,9 +323,10 @@ def main() -> None:
     cmd = [FF, "-y", "-hide_banner", "-filter_threads", "2",
            "-loop", "1", "-framerate", str(FPS), "-t", str(INTRO), "-i", str(intro),
            "-loop", "1", "-framerate", str(FPS), "-t", f"{dc:.3f}", "-i", str(canvas),
-           "-i", str(cap),
+           *cap_in,
            "-loop", "1", "-framerate", str(FPS), "-t", str(OUTRO), "-i", str(outro),
            "-i", str(voz),
+           *clip_in,
            "-filter_complex", vf, "-map", "[v]", "-map", "4:a",
            *enc, "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
            "-c:a", "pcm_s16le", "-t", f"{total:.3f}", str(A / "sem_loudness.mkv")]
