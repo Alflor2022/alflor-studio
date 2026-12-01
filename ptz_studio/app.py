@@ -1310,6 +1310,10 @@ class MainWindow(QMainWindow):
         v3.addWidget(self.lbl_qr)
         self.txt_remote = QPlainTextEdit(readOnly=True, maximumHeight=120)
         v3.addWidget(self.txt_remote)
+        btn_dock = QPushButton("📋  Copiar endereço da doca do OBS",
+                               toolTip="Cole no OBS: Docas › Docas de navegador personalizadas › URL")
+        btn_dock.clicked.connect(self._copy_dock_url)
+        v3.addWidget(btn_dock)
         v3.addWidget(QLabel("Leia o QR com a câmara do telemóvel (mesma rede Wi-Fi). O VLC abre o endereço do "
                             "stream; o Bitfocus Companion usa os URLs da API (Stream Deck).", objectName="hint", wordWrap=True))
         lay.addWidget(g3)
@@ -2369,6 +2373,15 @@ class MainWindow(QMainWindow):
                 self.capture.sinks.remove(self.vcam)
             self.vcam.close()
             self.vcam = None
+
+    def _copy_dock_url(self) -> None:
+        """Copia o endereço do painel PTZ para o OBS (leva o token; nunca é mostrado na barra de estado)."""
+        r = self.settings["remote"]
+        if not self.remote:
+            self.statusBar().showMessage("Ligue primeiro o controlo remoto (telemóvel/OBS) acima", 5000)
+            return
+        QApplication.clipboard().setText(f"http://127.0.0.1:{r['port']}/dock?k={r['token']}")
+        self.statusBar().showMessage("Endereço da doca copiado — cole-o no OBS (Docas › Docas de navegador personalizadas)", 6000)
 
     def toggle_remote(self, on: bool) -> None:
         r = self.settings["remote"]
