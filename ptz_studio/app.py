@@ -103,6 +103,10 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.test_mode = test_mode  # teste automático: sem teclado e sem gravar definições
         self.settings = Settings.load()
+        if not self.settings["ptz"].get("keep_home", False):
+            # por omissão cada arranque começa com o início = posição em que a câmara liga;
+            # um início ajustado só dura a sessão (opção «Manter o início entre sessões»)
+            self.settings["home"] = {}
         self.settings.readonly = test_mode   # bloqueia TODAS as gravações de definições em teste
         self.setWindowTitle(f"{APP_NAME} {__version__}")
         self.resize(1500, 900)
@@ -308,6 +312,10 @@ class MainWindow(QMainWindow):
         zl.addStretch(1)
         gl.addLayout(zl)
         lay.addWidget(g)
+        chk_keep = QCheckBox("Manter o início entre sessões  (desligado = cada arranque usa a posição em que a câmara liga)")
+        chk_keep.setChecked(bool(self.settings["ptz"].get("keep_home", False)))
+        chk_keep.toggled.connect(lambda on: self.settings["ptz"].__setitem__("keep_home", bool(on)))
+        lay.addWidget(chk_keep)
 
         g2 = QGroupBox("Controlo")
         f = QFormLayout(g2)
@@ -1286,6 +1294,8 @@ class MainWindow(QMainWindow):
         v2 = QVBoxLayout(g2)
         self.chk_vcam = QCheckBox("Enviar imagem processada para «OBS Virtual Camera»")
         self.chk_vcam.toggled.connect(self.toggle_vcam)
+        # só o clique do operador muda a preferência (fechar/trocar a câmara desliga sem a esquecer)
+        self.chk_vcam.clicked.connect(lambda on: self.settings.__setitem__("vcam", bool(on)))
         v2.addWidget(self.chk_vcam)
         v2.addWidget(QLabel("Aparece no Zoom, Teams, Meet, browsers, CapCut (gravação de ecrã/câmara) e no próprio OBS.",
                             objectName="hint", wordWrap=True))
@@ -1431,6 +1441,8 @@ class MainWindow(QMainWindow):
     def _on_capture_opened(self, w: int, h: int, fps: float) -> None:
         self.statusBar().showMessage(f"{self.device}: {w}×{h} @ {fps:.0f} fps", 5000)
         self.ptz.resync()  # esta PTZ só aceita comandos com vídeo ativo
+        if self.settings["vcam"] and not self.vcam and not self.test_mode:
+            self.chk_vcam.setChecked(True)  # a câmara virtual estava ligada: volta a enviar para o OBS
 
     def _on_capture_failed(self, msg: str) -> None:
         self.preview.image = None

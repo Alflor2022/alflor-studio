@@ -34,7 +34,7 @@ DEFAULTS: dict = {
     "ui_profile": "completo",
     "record": {"codec": "auto", "quality": 20, "audio": "", "container": "mp4",
                "timer": 3, "auto_stop": 0, "countdown_beep": True, "log": False, "log_neutral": True},
-    "ptz": {"speed": 0.5, "invert_pan": False, "invert_tilt": False, "mode": "auto"},
+    "ptz": {"speed": 0.5, "invert_pan": False, "invert_tilt": False, "mode": "auto", "keep_home": False},
     "calibration": {},              # por dispositivo: pan_fw, tilt_fh, zoom_max_mag
     "pipeline": {
         "denoise": 0, "night": False, "night_gain": 1.8, "sharpen": 0.0,
