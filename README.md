@@ -15,7 +15,7 @@ Premiere/CapCut, Stream Deck e câmara virtual (Zoom, Teams, Meet…).
 | Área | O que faz |
 |---|---|
 | **Controlo PTZ** | Movimento contínuo com curva de precisão, velocidade ajustável, zoom absoluto e contínuo, posição inicial. |
-| **Rato** | Clique = centra a câmara nesse ponto · arrastar = mover · roda = zoom · **Ctrl + clique = seguir esse objeto** (contorno automático) · botão direito arrastado ou Shift + arrastar = escolher sujeito · duplo clique = ecrã inteiro. |
+| **Rato** | Clique = centra a câmara nesse ponto · arrastar = mover · roda = zoom · **Ctrl + clique = seguir esse objeto** (contorno automático) · botão direito arrastado ou Shift + arrastar = escolher sujeito · 2 cliques = ecrã inteiro · **3 cliques = ir ao início**. |
 | **Teclado** | Setas/WASD, zoom +/−, presets 1–9, foto, gravação, tracking, ferramentas (ver abaixo). |
 | **Comando Xbox** | Stick = mover, gatilhos = zoom, A foto, B gravar, X tracking, Y início, LB/RB presets. |
 | **Presets** | 9 por câmara, com miniatura e nome, transição suave com curva (Linear, Suave, Cinema, Acelerar, Travar). |
@@ -89,7 +89,7 @@ Home / H .......... posição inicial   Esc ...... parar tudo
 Espaço ............ foto     R ...... gravar     T ...... tracking
 Shift+Espaço ...... foto c/ temporizador   Shift+R ...... gravar c/ temporizador
 G grelha · Z zebras · P peaking · N noite · B desfoque · M espelho
-F11 / duplo clique . ecrã inteiro     Ctrl+P ...... reproduzir travelling
+F11 / 2 cliques ... ecrã inteiro    3 cliques na imagem = início     Ctrl+P ...... reproduzir travelling
 K ................. chroma on/off      Ctrl+M ...... mesa de realização
 Ctrl + clique ..... seguir esse objeto  Alt + clique . conta-gotas do chroma
 Ctrl+Shift+V ...... revisão de fotos (1–5 estrelas · P escolher · X rejeitar · C comparar)

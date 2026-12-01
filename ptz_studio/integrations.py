@@ -301,5 +301,6 @@ def apply_update(info: dict) -> str:
 def restart_app() -> None:
     if getattr(sys, "frozen", False):
         return  # o script de atualização reabre a aplicação depois de trocar os ficheiros
-    subprocess.Popen([sys.executable, "-m", "ptz_studio"], cwd=str(ROOT_DIR))
+    # --restart: a nova cópia espera que esta feche (senão a instância única só a traria para a frente)
+    subprocess.Popen([sys.executable, "-m", "ptz_studio", "--restart"], cwd=str(ROOT_DIR))
     time.sleep(0.2)

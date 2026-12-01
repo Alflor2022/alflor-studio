@@ -197,7 +197,7 @@ class PTZController(QObject):
 
     def set_home(self, pan: float | None = None, tilt: float | None = None, zoom: float | None = None) -> None:
         """Define o novo ponto inicial (home); por omissão usa a posição actual de cada eixo
-        (ex.: operador posicionou a câmara e quer que «Início»/duplo-clique volte aqui)."""
+        (ex.: operador posicionou a câmara e quer que «Início»/3 cliques volte aqui)."""
         for axis, v in (("pan", pan), ("tilt", tilt), ("zoom", zoom)):
             if axis in self.axes:
                 self.axes[axis].home = self.axes[axis].clamp(v if v is not None else self.axes[axis].value)

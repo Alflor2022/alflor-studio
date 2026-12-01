@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import math
+import time
 
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QImage, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QApplication, QWidget
 
 ACCENT = QColor("#ff8a3d")
 
@@ -13,6 +14,25 @@ ACCENT = QColor("#ff8a3d")
 GUIDES = {"off": ("Sem guia", None), "1:1": ("1:1 quadrado", 1.0), "4:5": ("4:5 Instagram", 0.8),
           "9:16": ("9:16 Reels/TikTok/Stories", 9 / 16), "3:2": ("3:2 fotografia", 1.5),
           "2.39:1": ("2.39:1 cinema", 2.39), "passport": ("Foto tipo passe 35×45", 35 / 45)}
+
+
+def _dbl_interval_ms() -> int:
+    return QApplication.styleHints().mouseDoubleClickInterval() if QApplication.instance() else 500
+
+
+class ClickCounter:
+    """Conta cliques seguidos por botão (gestos de 3 cliques). Ao 3.º recomeça do zero."""
+
+    def __init__(self, gap_s: float = 0.5) -> None:
+        self.gap = gap_s
+        self._d: dict = {}
+
+    def hit(self, key=None) -> int:
+        now = time.monotonic()
+        t, n = self._d.get(key, (0.0, 0))
+        n = n + 1 if now - t < self.gap else 1
+        self._d[key] = (now, 0 if n >= 3 else n)
+        return n
 
 
 class PreviewWidget(QWidget):
@@ -27,10 +47,13 @@ class PreviewWidget(QWidget):
     subject_selected = Signal(float, float, float, float)
     click_track = Signal(float, float)
     color_pick = Signal(float, float)       # Alt + clique = conta-gotas do chroma
-    double_clicked = Signal()
+    double_clicked = Signal()   # 2 cliques: ecrã inteiro (espera um instante para ver se vem o 3.º)
+    triple_clicked = Signal()   # 3 cliques: ir ao início
 
     def __init__(self, settings, parent=None) -> None:
         super().__init__(parent)
+        self._dbl_timer = QTimer(self, singleShot=True)  # adia o «ecrã inteiro» para distinguir 2 de 3 cliques
+        self._dbl_timer.timeout.connect(self.double_clicked.emit)
         self.settings = settings
         self.image: QImage | None = None
         self.meta: dict = {}
@@ -261,6 +284,10 @@ class PreviewWidget(QWidget):
     # --- rato -----------------------------------------------------------------------------
     def mousePressEvent(self, ev) -> None:
         self.setFocus()
+        if ev.button() == Qt.MouseButton.LeftButton and self._dbl_timer.isActive():
+            self._dbl_timer.stop()          # 3.º clique logo a seguir ao duplo: ir ao início
+            self.triple_clicked.emit()
+            return
         shift = bool(ev.modifiers() & Qt.KeyboardModifier.ShiftModifier)
         if ev.button() == Qt.MouseButton.LeftButton and ev.modifiers() & Qt.KeyboardModifier.AltModifier:
             self.color_pick.emit(*self._norm(ev.position()))   # Alt + clique = conta-gotas do chroma
@@ -309,7 +336,8 @@ class PreviewWidget(QWidget):
             self.update()
 
     def mouseDoubleClickEvent(self, ev) -> None:
-        self.double_clicked.emit()
+        if ev.button() == Qt.MouseButton.LeftButton:
+            self._dbl_timer.start(_dbl_interval_ms())
 
     def wheelEvent(self, ev) -> None:
         notches = ev.angleDelta().y() / 120  # cada "clique" da roda conta (antes só contava 1 por evento)
@@ -322,15 +350,16 @@ class JoystickWidget(QWidget):
 
     moved = Signal(float, float)
     released = Signal()
-    doubled = Signal()      # duplo-clique: ir já para o ponto inicial (home)
+    tripled = Signal()      # 3 cliques: ir já para o ponto inicial (home)
     marked = Signal()       # botão direito: marcar a posição actual como novo ponto inicial
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.setFixedSize(170, 170)
-        self.setToolTip("Arrastar = mover · duplo-clique = ir ao início · botão direito = definir início aqui")
+        self.setToolTip("Arrastar = mover · 3 cliques = ir ao início · botão direito = definir início aqui")
         self._pos = QPointF(0, 0)
         self._active = False
+        self._dbl_at = 0.0
 
     def paintEvent(self, _ev) -> None:
         p = QPainter(self)
@@ -362,6 +391,13 @@ class JoystickWidget(QWidget):
         if ev.button() == Qt.MouseButton.RightButton:
             self.marked.emit()
             return
+        if time.monotonic() - self._dbl_at < _dbl_interval_ms() / 1000:
+            self._dbl_at = 0.0             # 3.º clique: ir ao início (não arrasta)
+            self._active = False
+            self._pos = QPointF(0, 0)
+            self.update()
+            self.tripled.emit()
+            return
         self._active = True
         self._update(ev.position())
 
@@ -375,8 +411,10 @@ class JoystickWidget(QWidget):
         self.released.emit()
         self.update()
 
-    def mouseDoubleClickEvent(self, _ev) -> None:
+    def mouseDoubleClickEvent(self, ev) -> None:
         self._active = False
         self._pos = QPointF(0, 0)
         self.update()
-        self.doubled.emit()
+        self.released.emit()
+        if ev.button() == Qt.MouseButton.LeftButton:
+            self._dbl_at = time.monotonic()

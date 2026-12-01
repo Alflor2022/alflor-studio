@@ -21,7 +21,7 @@ from .switcher import (
     MAX_INPUTS, OUT_H, OUT_W, PIP_CORNERS, TRANSITIONS, CallableSource, CameraSource, ColorSource, ImageSource,
     SwitcherEngine, VideoSource,
 )
-from .widgets import JoystickWidget
+from .widgets import ClickCounter, JoystickWidget
 
 SURFACE_QSS = """
 QPushButton[bus="pgm"] { background:#2a1517; border:1px solid #5a2a30; color:#e8b4b8; min-width:54px; min-height:40px; font-weight:700; }
@@ -289,7 +289,7 @@ class SwitcherWindow(QMainWindow):
         joy.setFixedSize(130, 130)
         joy.moved.connect(lambda x, y: self._cam_ptz() and self._cam_ptz().set_velocity(pan=x, tilt=y))
         joy.released.connect(lambda: self._cam_ptz() and self._cam_ptz().set_velocity(pan=0, tilt=0))
-        joy.doubled.connect(lambda: self._cam_ptz() and self._cam_ptz().home())
+        joy.tripled.connect(lambda: self._cam_ptz() and self._cam_ptz().home())
         joy.marked.connect(self._mark_cam_home_here)
         gc.addWidget(joy, 1, 0, 3, 1)
         for r, (txt, z) in enumerate((("Zoom ＋", 0.6), ("Zoom －", -0.6))):
@@ -300,9 +300,9 @@ class SwitcherWindow(QMainWindow):
         home = QPushButton("⌂ Início", toolTip="Ir para o início · Shift+clique = definir aqui o novo início")
         home.clicked.connect(self._home_clicked)
         gc.addWidget(home, 3, 1, 1, 2)
-        self._last_preset_click: dict[tuple, float] = {}
+        self._preset_clicks = ClickCounter()
         for n in range(1, 7):
-            b = QPushButton(str(n), toolTip="Clique = ir · 2 cliques = definir como início · Ctrl+clique = guardar")
+            b = QPushButton(str(n), toolTip="Clique = ir · 3 cliques = definir como início · Ctrl+clique = guardar")
             b.clicked.connect(lambda _=False, n=n: self._cam_preset(n))
             gc.addWidget(b, 4 + (n - 1) // 3, (n - 1) % 3)
         surface.addWidget(g_cam, 2)
@@ -447,9 +447,10 @@ class SwitcherWindow(QMainWindow):
             self.statusBar().showMessage(f"{src.name}: preset {n} guardado", 3000)
             return
         key = (src.device, n)
-        now = time.monotonic()
-        if now - self._last_preset_click.get(key, 0.0) < 0.4:
-            self._last_preset_click[key] = 0.0
+        c = self._preset_clicks.hit(key)
+        if c == 2:
+            return  # o 2.º clique só espera pelo 3.º
+        if c == 3:
             p = presets.get(str(n))
             if not p:
                 self.statusBar().showMessage(f"Preset {n} vazio — nada para definir como início", 3000)
@@ -459,7 +460,6 @@ class SwitcherWindow(QMainWindow):
             self.settings.save()
             self.statusBar().showMessage(f"{src.name}: preset {n} definido como início", 3000)
             return
-        self._last_preset_click[key] = now
         if str(n) in presets:
             p = presets[str(n)]
             ptz.move_to(p["p"], p["t"], p["z"], duration=2.0)

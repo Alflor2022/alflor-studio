@@ -39,8 +39,9 @@ from . import photo_formats as pf
 from .pipeline import LOOKS, Pipeline
 from .ptz import EASINGS, DigitalBackend, Keyframe, PhysicalBackend, PTZController
 from .remote import RemoteServer
+from .single_instance import SingleInstance
 from .tracking import SHOT_FACE, TARGETS, YUNET_PATH, AutoFramer, SubjectTracker, download_yunet
-from .widgets import JoystickWidget, PreviewWidget
+from .widgets import ClickCounter, JoystickWidget, PreviewWidget
 
 AMP_LABELS = {
     "brightness": "Brilho", "contrast": "Contraste", "hue": "Tonalidade", "saturation": "Saturação",
@@ -56,7 +57,7 @@ Home / H .......... posição inicial   Esc ...... parar tudo
 Espaço ............ foto     R ...... gravar     T ...... tracking
 Shift+Espaço ...... foto c/ temporizador   Shift+R ...... gravar c/ temporizador
 G grelha · Z zebras · P peaking · N noite · B desfoque · M espelho
-F11 / duplo clique . ecrã inteiro     Ctrl+P ...... reproduzir travelling
+F11 / 2 cliques ... ecrã inteiro    3 cliques na imagem = início     Ctrl+P ...... reproduzir travelling
 K ................. chroma on/off      Ctrl+M ...... mesa de realização
 Ctrl+Shift+V ...... revisão de fotos (estrelas 1–5, P escolher, X rejeitar, C comparar)
 Alt + clique ...... conta-gotas do chroma (cor do ecrã verde)
@@ -233,6 +234,7 @@ class MainWindow(QMainWindow):
         self.preview.click_track.connect(self.track_at)
         self.preview.color_pick.connect(self.pick_chroma_color)
         self.preview.double_clicked.connect(self.toggle_fullscreen)
+        self.preview.triple_clicked.connect(lambda: self.ptz.home())
         split.addWidget(self.preview)
         self.tabs = QTabWidget()
         self.tabs.setMinimumWidth(400)
@@ -284,12 +286,12 @@ class MainWindow(QMainWindow):
     def _tab_ptz(self) -> QWidget:
         w = QWidget()
         lay = QVBoxLayout(w)
-        g = QGroupBox("Movimento  (duplo-clique = ir ao início · botão direito = definir início aqui)")
+        g = QGroupBox("Movimento  (3 cliques = ir ao início · botão direito = definir início aqui)")
         gl = QHBoxLayout(g)
         self.joy = JoystickWidget()
         self.joy.moved.connect(lambda x, y: self.ptz.set_velocity(pan=x, tilt=y))
         self.joy.released.connect(lambda: self.ptz.set_velocity(pan=0, tilt=0))
-        self.joy.doubled.connect(lambda: self.ptz.home())
+        self.joy.tripled.connect(lambda: self.ptz.home())
         self.joy.marked.connect(self._mark_home_here)
         gl.addWidget(self.joy)
         zl = QVBoxLayout()
@@ -322,10 +324,10 @@ class MainWindow(QMainWindow):
         f.addRow("Curva", self.cmb_easing)
         lay.addWidget(g2)
 
-        g3 = QGroupBox("Presets  (clique = ir · 2 cliques = definir como início · botão direito = guardar/renomear)")
+        g3 = QGroupBox("Presets  (clique = ir · 3 cliques = definir como início · botão direito = guardar/renomear)")
         grid = QGridLayout(g3)
         self.preset_buttons: dict[int, QToolButton] = {}
-        self._last_preset_click: dict[int, float] = {}
+        self._preset_clicks = ClickCounter()
         for n in range(1, 10):
             b = QToolButton(text=str(n))
             b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
@@ -338,10 +340,10 @@ class MainWindow(QMainWindow):
             self.preset_buttons[n] = b
         lay.addWidget(g3)
 
-        g4 = QGroupBox("Movimentos de realizador  (2 cliques seguidos = voltar ao início)")
+        g4 = QGroupBox("Movimentos de realizador  (3 cliques seguidos = voltar ao início)")
         mg = QGridLayout(g4)
         self.spn_motion = QDoubleSpinBox(minimum=0.5, maximum=60, value=5.0, suffix=" s")
-        self._last_motion_click: dict[str, float] = {}
+        self._motion_clicks = ClickCounter()
         motions = [("Push-in", "push_in"), ("Pull-out", "pull_out"), ("Panorâmica", "pan_sweep"),
                    ("Revelar (tilt)", "tilt_reveal"), ("Arco", "orbit_feel"), ("Chicote", "whip_pan"),
                    ("Crash zoom", "crash_zoom")]
@@ -1569,14 +1571,12 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage("Ponto inicial definido aqui", 3000)
 
     def _trigger_motion(self, kind: str) -> None:
-        """Executa um movimento de realizador; 2 cliques seguidos no mesmo botão voltam ao início."""
-        now = time.monotonic()
-        if now - self._last_motion_click.get(kind, 0.0) < 0.4:
-            self._last_motion_click[kind] = 0.0
-            self.ptz.home()
-        else:
-            self._last_motion_click[kind] = now
+        """Executa um movimento de realizador; 3 cliques seguidos no mesmo botão voltam ao início."""
+        n = self._motion_clicks.hit(kind)
+        if n == 1:
             self.ptz.motion(kind, self.spn_motion.value())
+        elif n == 3:
+            self.ptz.home()
 
     # ================================================================== presets
     def _thumb_path(self, n: int) -> Path:
@@ -1608,14 +1608,12 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"→ {p.get('name', n)}", 2000)
 
     def _preset_clicked(self, n: int) -> None:
-        """Clique único = ir ao preset · 2 cliques seguidos = definir este preset como ponto inicial."""
-        now = time.monotonic()
-        if now - self._last_preset_click.get(n, 0.0) < 0.4:
-            self._last_preset_click[n] = 0.0
-            self._mark_preset_as_home(n)
-        else:
-            self._last_preset_click[n] = now
+        """Clique = ir ao preset · 3 cliques seguidos = definir este preset como ponto inicial."""
+        c = self._preset_clicks.hit(n)
+        if c == 1:
             self.recall_preset(n)
+        elif c == 3:
+            self._mark_preset_as_home(n)
 
     def _mark_preset_as_home(self, n: int) -> None:
         p = self.settings.device_presets(self.device).get(str(n))
@@ -2639,6 +2637,15 @@ class MainWindow(QMainWindow):
             except Exception as exc:
                 QMessageBox.warning(self, APP_NAME, f"A atualização falhou: {exc}")
 
+    def bring_to_front(self) -> None:
+        """Outra cópia foi lançada: mostrar esta janela em vez de abrir uma segunda."""
+        if self.isMinimized():
+            self.setWindowState((self.windowState() & ~Qt.WindowState.WindowMinimized) | Qt.WindowState.WindowActive)
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        self.notify.emit("O Alflor Studio já estava aberto")
+
     # ================================================================== fecho
     def closeEvent(self, ev) -> None:
         if self.switcher:
@@ -2667,7 +2674,17 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     test_mode = "--screenshot" in sys.argv
+    guard = None
+    if not test_mode and "--multi" not in sys.argv:  # uma só cópia (os testes podem correr ao lado)
+        guard = SingleInstance(parent=app)
+        if "--restart" in sys.argv:  # após atualização: espera que a cópia antiga acabe de fechar
+            guard.wait_for_exit(20)
+        if guard.ping():  # já está aberta: trá-la para a frente e sai sem tocar na câmara
+            return 0
+        guard.listen()
     win = MainWindow(test_mode=test_mode)
+    if guard:
+        guard.activated.connect(win.bring_to_front)
     if test_mode:  # não rouba o foco a quem está a escrever noutra janela
         win.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         win.setWindowFlag(Qt.WindowType.WindowDoesNotAcceptFocus)
